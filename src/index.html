@@ -61,7 +61,7 @@
             <span>Paint mode</span>
           </label>
         </div>
-        <p class="muted small">Pick a color, then click stickers on the map below (or on the 3D puzzle) to copy your real puzzle. Click the small square to change the shade of a color.</p>
+        <p class="muted small">Pick a color, then click stickers on the map below (or on the 3D puzzle) to copy your real puzzle. Click the small square to change the shade of a color. Blank stickers are ignored by the solver, so you can color only the pieces you want to solve.</p>
         <div class="palette" id="palette"></div>
         <div class="net-wrap">
           <svg id="net" class="net" viewBox="-0.04 -0.04 2.08 1.81" role="img" aria-label="Unfolded puzzle"></svg>
@@ -69,6 +69,12 @@
         <div class="row">
           <button class="btn small" id="clearBtn">Clear all stickers</button>
           <button class="btn small" id="fillSolvedBtn">Fill as solved</button>
+        </div>
+        <div class="row blank-row">
+          <span class="muted small">Leave blank:</span>
+          <button class="btn small" id="blank-centers" title="Make all centers blank">Centers</button>
+          <button class="btn small" id="blank-corners" title="Make all corner stickers blank">Corners</button>
+          <button class="btn small" id="blank-edges" title="Make all edge stickers blank">Edges</button>
         </div>
         <ul class="issues" id="issues"></ul>
       </section>
@@ -84,6 +90,7 @@
         </label>
         <div class="row">
           <button class="btn primary" id="solveBtn">Find shortest solution</button>
+          <button class="btn hidden" id="cancelBtn">Stop</button>
         </div>
         <div id="solverOut" class="solver-out" aria-live="polite"></div>
         <div class="row playback hidden" id="playback">
@@ -110,6 +117,7 @@
     <h2>How to use</h2>
     <ol>
       <li><strong>Enter your puzzle.</strong> Hold your Pyraminx Edge with the bottom face down. Choose a color in the palette and click stickers on the unfolded map until it matches your puzzle. “Clear all stickers” starts from a blank puzzle.</li>
+      <li><strong>Solve only part of it.</strong> Stickers you leave blank are ignored. To learn the edges first, press “Fill as solved”, then “Leave blank: Corners” and “Centers”, then Scramble — or color only the edges of your own puzzle.</li>
       <li><strong>Match your colors.</strong> Click the small square on a palette color to pick the exact shade of your puzzle.</li>
       <li><strong>Solve.</strong> Press “Find shortest solution”, then play the steps one by one while you turn your real puzzle.</li>
       <li><strong>Explore.</strong> Use the turn buttons or the keyboard to try algorithms. Drag the 3D puzzle to look at any side.</li>

@@ -190,10 +190,22 @@ export function verifyGeometry() {
 export const UNSET = -1;
 export const solvedState = () => [0, 1, 2, 3].flatMap((c) => Array(7).fill(c));
 
+// Solved, ignoring blank stickers: each face's colored stickers share one
+// color and no two faces use the same color.
 export function isSolved(state) {
+  const used = new Set();
   for (let f = 0; f < 4; f++) {
-    const c = state[f * 7];
-    for (let i = 1; i < 7; i++) if (state[f * 7 + i] !== c) return false;
+    let c = UNSET;
+    for (let i = f * 7; i < f * 7 + 7; i++) {
+      const x = state[i];
+      if (x === UNSET) continue;
+      if (c === UNSET) c = x;
+      else if (x !== c) return false;
+    }
+    if (c !== UNSET) {
+      if (used.has(c)) return false;
+      used.add(c);
+    }
   }
   return true;
 }
@@ -205,15 +217,18 @@ export function colorCounts(state) {
 }
 
 // Problems that make a state impossible to solve before even searching.
+// Blank stickers are allowed: the solver ignores them.
 export function validate(state) {
   const issues = [];
-  const unset = state.filter((c) => c === UNSET).length;
-  if (unset) issues.push(`${unset} sticker${unset > 1 ? 's are' : ' is'} not colored yet.`);
+  if (state.every((c) => c === UNSET)) return ['No stickers are colored yet.'];
   const counts = colorCounts(state);
   counts.forEach((n, c) => {
-    if (n !== 7) issues.push(`Color ${c + 1} is used on ${n} sticker${n === 1 ? '' : 's'} (needs 7).`);
+    if (n > 7) issues.push(`Color ${c + 1} is used on ${n} stickers (at most 7).`);
   });
-  const centers = [state[0], state[7], state[14], state[21]];
-  if (!issues.length && new Set(centers).size !== 4) issues.push('The four face centers must all have different colors.');
+  const centers = [state[0], state[7], state[14], state[21]].filter((c) => c !== UNSET);
+  if (new Set(centers).size !== centers.length) issues.push('Two face centers have the same color.');
   return issues;
 }
+
+// Sticker positions inside a face by kind (local index 0..6).
+export const KINDS = { centers: [0], corners: [1, 3, 5], edges: [2, 4, 6] };

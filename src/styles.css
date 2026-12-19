@@ -163,3 +163,5 @@ kbd { font-family: ui-monospace, monospace; font-size: 0.75rem; padding: 1px 5px
 
 .foot { text-align: center; padding: 10px 0 24px; font-size: 0.8rem; }
 .foot a { color: var(--muted); }
+
+.blank-row { align-items: center; margin-top: 8px; }

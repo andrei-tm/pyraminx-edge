@@ -1,6 +1,6 @@
 import {
   MOVES, TURNS, TURN_BY_ID, FACE_CORNERS, CUT, V, STICKER_BARY, STICKERS, UNSET,
-  permute, solvedState, isSolved, colorCounts, validate, stickerTetBary, verifyGeometry, inverseId,
+  permute, solvedState, isSolved, colorCounts, validate, stickerTetBary, verifyGeometry, inverseId, KINDS,
 } from './puzzle.js';
 
 // ---------------------------------------------------------------------------
@@ -307,7 +307,7 @@ function renderPalette() {
       cnt.className = 'count';
       cnt.textContent = n ? `${n} blank` : 'eraser';
     } else {
-      cnt.className = 'count ' + (counts[c] === 7 ? 'ok' : 'bad');
+      cnt.className = 'count ' + (counts[c] === 7 ? 'ok' : counts[c] > 7 ? 'bad' : '');
       cnt.textContent = `${counts[c]}/7`;
     }
     sw.append(cnt);
@@ -340,8 +340,9 @@ function renderIssues() {
 
 function renderStatus() {
   const s = $('status');
-  const solved = !state.includes(UNSET) && isSolved(state);
-  s.textContent = solved ? '✓ Solved' : history.length ? `${history.length} turn${history.length > 1 ? 's' : ''}` : '';
+  const solved = state.some((c) => c !== UNSET) && isSolved(state);
+  const partial = state.includes(UNSET);
+  s.textContent = solved ? (partial ? '✓ Solved (colored stickers)' : '✓ Solved') : history.length ? `${history.length} turn${history.length > 1 ? 's' : ''}` : '';
   s.classList.toggle('solved', solved);
   const h = $('history');
   h.replaceChildren();
@@ -363,6 +364,12 @@ function renderSolution() {
     ? 'Already solved!'
     : `${solution.steps.length} turns${solution.ms != null ? ` · found in ${solution.ms} ms` : ''}`;
   out.append(head);
+  if (solution.partial) {
+    const note = document.createElement('div');
+    note.className = 'muted small';
+    note.textContent = 'Solves the colored stickers only — blank stickers are ignored.';
+    out.append(note);
+  }
   const list = document.createElement('div');
   list.className = 'solution';
   solution.steps.forEach((id, k) => {
@@ -541,7 +548,10 @@ $('resetBtn').addEventListener('click', () => {
 });
 $('scrambleBtn').addEventListener('click', () => {
   if (running) return;
-  state = solvedState();
+  // A solved puzzle with blank stickers keeps its blanks, so you can practice
+  // solving just part of it (for example only the edges).
+  const keepBlanks = state.includes(UNSET) && state.some((c) => c !== UNSET) && isSolved(state) && !validate(state).length;
+  if (!keepBlanks) state = solvedState();
   let last = null;
   const seq = [];
   while (seq.length < 25) {
@@ -556,6 +566,13 @@ $('clearBtn').addEventListener('click', () => {
   if (running) return;
   state = Array(STICKERS).fill(UNSET); history = []; resetSolution(); save(); drawAll();
 });
+for (const [kind, locals] of Object.entries(KINDS)) {
+  $(`blank-${kind}`).addEventListener('click', () => {
+    if (running) return;
+    state = state.map((c, i) => (locals.includes(i % 7) ? UNSET : c));
+    history = []; resetSolution(); save(); drawAll();
+  });
+}
 $('fillSolvedBtn').addEventListener('click', () => {
   if (running) return;
   state = solvedState(); history = []; resetSolution(); save(); drawAll();
@@ -566,6 +583,7 @@ $('helpBtn').addEventListener('click', () => $('help').showModal());
 // Solver
 // ---------------------------------------------------------------------------
 let worker = null;
+let cancelSearch = null;
 function getWorker() {
   if (!worker) {
     try { worker = new Worker(new URL('./solver.js', import.meta.url), { type: 'module' }); }
@@ -579,9 +597,10 @@ async function runSolver(s, turns) {
   if (!w) {
     const { solve } = await import('./solver.js');
     const t0 = performance.now();
-    return { solution: solve(s, { turns }), ms: Math.round(performance.now() - t0) };
+    return { ...solve(s, { turns }), ms: Math.round(performance.now() - t0) };
   }
   return new Promise((resolve) => {
+    cancelSearch = () => { w.terminate(); worker = null; resolve({ status: 'cancelled' }); };
     w.onmessage = (e) => {
       if (e.data.type === 'progress') {
         $('solverOut').innerHTML = `<span class="spinner"></span>Searching… ${e.data.nodes.toLocaleString()} positions`;
@@ -606,26 +625,39 @@ $('solveBtn').addEventListener('click', async () => {
   }
   busy = true;
   $('solveBtn').disabled = true;
+  $('cancelBtn').classList.remove('hidden');
   out.innerHTML = '<span class="spinner"></span>Searching…';
   const turns = TURNS.filter((t) => $('useTop').checked || t.base !== 'U').map((t) => t.id);
+  const partial = state.includes(UNSET);
   const res = await runSolver([...state], turns);
   busy = false;
+  cancelSearch = null;
   $('solveBtn').disabled = false;
-  if (!res.solution) {
+  $('cancelBtn').classList.add('hidden');
+  if (res.status !== 'solved') {
     out.innerHTML = '';
     const p = document.createElement('p');
     p.style.color = 'var(--danger)';
-    p.textContent = $('useTop').checked
-      ? 'This coloring cannot be reached by turning the puzzle. Check the stickers against your real puzzle — two of them are probably swapped.'
-      : 'No solution found without top turns. Try allowing top turns.';
+    if (res.status === 'cancelled') {
+      p.style.color = '';
+      p.textContent = 'Search stopped.';
+    } else if (res.status === 'limit') {
+      p.textContent = 'This search is too large. Color a few more stickers, or leave whole groups blank (for example all corners), and try again.';
+    } else if (!$('useTop').checked) {
+      p.textContent = 'No solution found without top turns. Try allowing top turns.';
+    } else {
+      p.textContent = 'This coloring cannot be reached by turning the puzzle. Check the stickers against your real puzzle — two of them are probably swapped.';
+    }
     out.append(p);
     solution = null;
     renderSolution();
     return;
   }
-  solution = { steps: res.solution, index: 0, ms: res.ms };
+  solution = { steps: res.moves, index: 0, ms: res.ms, partial };
   renderSolution();
 });
+
+$('cancelBtn').addEventListener('click', () => cancelSearch?.());
 
 $('stepFwd').addEventListener('click', () => {
   if (!solution || running || solution.index >= solution.steps.length) return;
