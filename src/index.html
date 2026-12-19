@@ -1,49 +1,127 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pyraminx Edge Visualizer</title>
-    <style>
-        body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            background-color: #f0f0f0;
-        }
-        svg {
-            width: 300px;
-            height: 300px;
-        }
-        polygon {
-            stroke: black;
-            stroke-width: 1;
-        }
-        .polygon-text {
-            z-index: 100;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Pyraminx Edge Simulator &amp; Solver</title>
+  <meta name="description" content="Simulator and optimal solver for the Pyraminx Edge. Enter your puzzle's colors, turn it in 3D and find the shortest solution.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,6 96,88 4,88' fill='%23e53935' stroke='%23111' stroke-width='6' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-    <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" id="pyraminx">
-        <polygon points="75,86 25,86 50,43" id="part-0"></polygon>
-        <!--text x="50" y="28.33" class="polygon-text">0</text--> 
-        <polygon points="100,100 83,100 75,86 90,86" id="part-1"></polygon>
-        <polygon points="83,100 15,100 25,86 75,86" id="part-2"></polygon>
-        <polygon points="0,100 8,86 25,86 15,100" id="part-3"></polygon>
-        <polygon points="25,86 10,86 42,29 50,43" id="part-4"></polygon>
-        <polygon points="50,43 42,29 50,14 58,29" id="part-5"></polygon>
-        <polygon points="90,86 75,86 50,43 58,29" id="part-6"></polygon>
-    </svg>
-    <div id="controls">
-        <button id="button1">Right up</button>
-        <button id="button2">Top turn right </button>
-        <button id="button3">Turn right</button>
-        <button id="button4">Find solution</button>
-        <div id="solutionTextElement"></div>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 100 100" class="logo" aria-hidden="true">
+        <polygon points="50,8 94,86 6,86" fill="#15171c" stroke="#15171c" stroke-width="8" stroke-linejoin="round"/>
+        <polygon points="50,22 62,43 38,43" fill="#e53935"/>
+        <polygon points="36,47 64,47 50,72" fill="#fdd835"/>
+        <polygon points="32,51 46,76 18,76" fill="#43a047"/>
+        <polygon points="68,51 82,76 54,76" fill="#1e88e5"/>
+      </svg>
+      <div>
+        <h1>Pyraminx Edge</h1>
+        <p class="subtitle">Simulator &amp; optimal solver</p>
+      </div>
     </div>
-    <script src="./app.js"></script>
+    <div class="topbar-actions">
+      <button class="btn ghost" id="helpBtn" aria-haspopup="dialog">How to use</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- 3D puzzle -->
+    <section class="card stage-card">
+      <div class="stage-head">
+        <div class="status" id="status" aria-live="polite"></div>
+        <div class="view-tools">
+          <button class="icon-btn" id="viewReset" title="Reset view">⟲</button>
+        </div>
+      </div>
+      <svg id="stage" class="stage" viewBox="-1.25 -1.15 2.5 2.3" role="img" aria-label="3D view of the puzzle. Drag to rotate."></svg>
+      <p class="hint" id="stageHint">Drag to look around · click a sticker to paint it</p>
+
+      <div class="moves" id="moves">
+        <!-- filled by app.js -->
+      </div>
+      <div class="row actions">
+        <button class="btn" id="undoBtn" title="Undo (Ctrl+Z)">↶ Undo</button>
+        <button class="btn" id="scrambleBtn">🎲 Scramble</button>
+        <button class="btn" id="resetBtn">✓ Solved</button>
+      </div>
+      <div class="history" id="history" aria-label="Move history"></div>
+    </section>
+
+    <aside class="side">
+      <!-- Colors -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Colors</h2>
+          <label class="switch" title="When on, clicking a sticker paints it">
+            <input type="checkbox" id="paintToggle" checked>
+            <span>Paint mode</span>
+          </label>
+        </div>
+        <p class="muted small">Pick a color, then click stickers on the map below (or on the 3D puzzle) to copy your real puzzle. Click the small square to change the shade of a color.</p>
+        <div class="palette" id="palette"></div>
+        <div class="net-wrap">
+          <svg id="net" class="net" viewBox="-0.04 -0.04 2.08 1.81" role="img" aria-label="Unfolded puzzle"></svg>
+        </div>
+        <div class="row">
+          <button class="btn small" id="clearBtn">Clear all stickers</button>
+          <button class="btn small" id="fillSolvedBtn">Fill as solved</button>
+        </div>
+        <ul class="issues" id="issues"></ul>
+      </section>
+
+      <!-- Solver -->
+      <section class="card">
+        <div class="card-head">
+          <h2>Solver</h2>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="useTop" checked>
+          <span>Allow top turns (U)</span>
+        </label>
+        <div class="row">
+          <button class="btn primary" id="solveBtn">Find shortest solution</button>
+        </div>
+        <div id="solverOut" class="solver-out" aria-live="polite"></div>
+        <div class="row playback hidden" id="playback">
+          <button class="btn small" id="stepBack" title="Undo last step">⏮ Back</button>
+          <button class="btn small" id="stepFwd" title="Play next step">Next ⏭</button>
+          <button class="btn small primary" id="playAll">▶ Play all</button>
+        </div>
+      </section>
+
+      <section class="card legend">
+        <h2>Notation</h2>
+        <dl>
+          <div><dt>R</dt><dd>Right up — turns the right face</dd></div>
+          <div><dt>U</dt><dd>Top turn right — turns everything above the bottom layer</dd></div>
+          <div><dt>Y</dt><dd>Turn right — rotates the whole puzzle</dd></div>
+          <div><dt>X'</dt><dd>The same turn the other way (= X twice)</dd></div>
+        </dl>
+        <p class="muted small">Keyboard: <kbd>R</kbd> <kbd>U</kbd> <kbd>Y</kbd>, add <kbd>Shift</kbd> for the reverse turn, <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo.</p>
+      </section>
+    </aside>
+  </main>
+
+  <dialog id="help" class="dialog">
+    <h2>How to use</h2>
+    <ol>
+      <li><strong>Enter your puzzle.</strong> Hold your Pyraminx Edge with the bottom face down. Choose a color in the palette and click stickers on the unfolded map until it matches your puzzle. “Clear all stickers” starts from a blank puzzle.</li>
+      <li><strong>Match your colors.</strong> Click the small square on a palette color to pick the exact shade of your puzzle.</li>
+      <li><strong>Solve.</strong> Press “Find shortest solution”, then play the steps one by one while you turn your real puzzle.</li>
+      <li><strong>Explore.</strong> Use the turn buttons or the keyboard to try algorithms. Drag the 3D puzzle to look at any side.</li>
+    </ol>
+    <p class="muted small">Your colors and the current state are saved in this browser.</p>
+    <form method="dialog"><button class="btn primary">Got it</button></form>
+  </dialog>
+
+  <footer class="foot">
+    <a href="https://github.com/andrei-tm/pyraminx-edge">Source on GitHub</a>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
 </body>
 </html>
